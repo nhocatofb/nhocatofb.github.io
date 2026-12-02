@@ -4,9 +4,90 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description"
-        content="Learning Peg-in-Hole Insertion: comparing Behavioral Cloning, SAC, and Reverse Curriculum Learning.">
+        content="Learning Peg-in-Hole Insertion in ManiSkill: evaluating Behavioral Cloning, SAC, BC-warmed SAC, and Reverse Forward Curriculum Learning (RFCL).">
   <title>Learning Peg-in-Hole Insertion · Anh-Duc Lo</title>
   <link rel="stylesheet" href="../style.css">
+  <style>
+    .summary-callout {
+      border-left: 3px solid currentColor;
+      padding: 0.85rem 1.15rem;
+      margin: 1.5rem 0;
+      background: rgba(128, 128, 128, 0.06);
+      border-radius: 0 6px 6px 0;
+    }
+
+    .summary-callout p {
+      margin: 0;
+    }
+
+    .diagram-figure,
+    .media-figure {
+      margin: 1.75rem 0;
+    }
+
+    .diagram-box {
+      border: 1px solid rgba(128, 128, 128, 0.25);
+      border-radius: 8px;
+      padding: 1rem;
+      background: rgba(128, 128, 128, 0.03);
+      overflow-x: auto;
+    }
+
+    .diagram-box svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .video-slot {
+      border: 1px dashed rgba(128, 128, 128, 0.4);
+      border-radius: 8px;
+      padding: 0.75rem;
+      background: rgba(128, 128, 128, 0.04);
+    }
+
+    .video-slot video {
+      display: block;
+      width: 100%;
+      border-radius: 6px;
+      background: #111;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+    }
+
+    .media-figure img {
+      display: block;
+      width: 100%;
+      max-width: 640px;
+      margin: 0 auto;
+      border-radius: 6px;
+      border: 1px solid rgba(128, 128, 128, 0.2);
+    }
+
+    figcaption {
+      margin-top: 0.6rem;
+      font-size: 0.9rem;
+      opacity: 0.78;
+      text-align: center;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin: 1.5rem 0;
+    }
+
+    pre.code-snippet {
+      padding: 1rem;
+      border-radius: 6px;
+      background: rgba(128, 128, 128, 0.08);
+      border: 1px solid rgba(128, 128, 128, 0.2);
+      overflow-x: auto;
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+  </style>
 </head>
 
 <body>
@@ -25,81 +106,447 @@
       <p class="eyebrow">01 / Robot Learning</p>
       <h1>Learning Peg-in-Hole Insertion</h1>
       <p class="hero-description">
-        Exploring demonstration-guided reinforcement learning for robotic
-        manipulation, comparing behavioral cloning, SAC, and reverse
-        curriculum learning.
+        Evaluating Behavioral Cloning, Soft Actor-Critic (SAC), BC-warmstarted SAC,
+        and Reverse Forward Curriculum Learning (RFCL) on contact-rich robotic
+        peg-in-hole insertion in ManiSkill.
       </p>
 
       <div class="article-meta">
         <span>Reinforcement Learning · Simulation</span>
         <span>·</span>
-        <span>PyTorch</span>
+        <span>ManiSkill · PyTorch</span>
       </div>
     </header>
 
     <main class="article-body">
       <article class="article-content">
+        <div class="summary-callout">
+          <p>
+            <strong>TL;DR:</strong> Evaluated BC, SAC variants, and RFCL for robotic
+            peg-in-hole insertion. While BC and SAC variants failed to achieve
+            successful insertion with 100–300 demonstrations, RFCL achieved a
+            <strong>77.5% success rate</strong> (across 200 unseen test seeds)
+            using only <strong>50 demonstrations</strong> under a comparable
+            online interaction budget.
+          </p>
+        </div>
+
         <h2>1. Problem &amp; Motivation</h2>
         <p>
-          Mô tả bài toán Peg-in-Hole (tính chất contact-rich, tolerance nhỏ,
-          vì sao sparse reward khiến RL thuần khó hội tụ...).
+          Peg-in-hole insertion is a classic benchmark in robotic manipulation
+          because it combines long-horizon sequencing with tight, contact-rich
+          precision. To solve the task, the robot must reach the peg, establish a
+          stable grasp, align the peg with the hole under sub-centimeter
+          clearance, and apply controlled insertion force without jamming against
+          the edges.
+        </p>
+        <p>
+          In reinforcement learning (RL), this structure creates a severe
+          exploration bottleneck. Random exploration in a continuous state-action
+          space almost never discovers the narrow sequence of grasping and
+          alignment states required to score insertion rewards. Conversely, pure
+          imitation learning struggles when tiny alignment errors compound during
+          contact, pushing the robot into states unseen during offline training.
         </p>
 
         <h2>2. Simulation Setup</h2>
         <p>
-          Mô tả môi trường mô phỏng, observation space, action space và
-          cách thu thập demonstrations.
+          All experiments were conducted on the <strong>Peg-in-Hole</strong>
+          manipulation task in <strong>ManiSkill</strong> using PyTorch on GPU.
+          Each method was trained directly from low-dimensional state observations
+          and evaluated across randomized initial peg and hole poses.
+        </p>
+        <ul>
+          <li>
+            <strong>Behavioral Cloning (BC):</strong> Trained offline on
+            <strong>282 demonstrations</strong> for 200 epochs, evaluated on 20
+            test seeds.
+          </li>
+          <li>
+            <strong>Vanilla SAC &amp; SAC + BC Warmup:</strong> Trained for
+            <strong>1.5M online environment steps</strong> (with BC warmup tested
+            across 100, 200, and 300 demonstrations).
+          </li>
+          <li>
+            <strong>SAC + RFCL:</strong> Trained using only
+            <strong>50 demonstrations</strong> over <strong>1.7M total online
+            steps</strong> (1.5M steps in the reverse curriculum stage followed by
+            200k steps of forward fine-tuning), evaluated on 40 training seeds and
+            200 unseen test seeds.
+          </li>
+        </ul>
+
+        <h2>3. Methods &amp; Experimental Analysis</h2>
+
+        <h3>3.1 Behavioral Cloning (BC)</h3>
+        <p>
+          As a supervised baseline, I trained a four-layer MLP with ReLU
+          activations and <code>Dropout(0.2)</code> regularization on 282
+          expert demonstrations to minimize action Mean Squared Error (MSE):
         </p>
 
-        <h2>3. Methods Compared</h2>
-        <h3>Behavioral Cloning (BC)</h3>
-        <p>Cách train và nhược điểm covariate shift khi lệch khỏi quỹ đạo mẫu.</p>
+        <figure class="diagram-figure">
+          <div class="diagram-box">
+            <svg viewBox="0 0 700 130" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Behavioral Cloning MLP Architecture">
+              <defs>
+                <marker id="arrow-bc" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#6b7280"/>
+                </marker>
+              </defs>
+              <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" text-anchor="middle">
+                <rect x="10" y="35" width="90" height="58" rx="6" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+                <text x="55" y="60" fill="currentColor" font-weight="600">State</text>
+                <text x="55" y="77" fill="#6b7280">obs_dim</text>
 
-        <h3>Soft Actor-Critic (SAC)</h3>
-        <p>Thiết kế reward / cách tận dụng demonstration replay buffer.</p>
+                <line x1="100" y1="64" x2="132" y2="64" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow-bc)"/>
 
-        <h3>Reverse Curriculum Learning (RCL)</h3>
-        <p>Ý tưởng khởi tạo trạng thái gần mục tiêu rồi lùi dần ra ngoài.</p>
+                <rect x="135" y="25" width="120" height="78" rx="6" fill="rgba(59,130,246,0.08)" stroke="#3b82f6" stroke-width="1.5"/>
+                <text x="195" y="49" fill="currentColor" font-weight="600">Linear (1024)</text>
+                <text x="195" y="67" fill="#3b82f6">ReLU</text>
+                <text x="195" y="85" fill="#6b7280">Dropout (0.2)</text>
 
-        <h2>4. Results &amp; Observations</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>Method</th>
-              <th>Success Rate</th>
-              <th>Sample Efficiency</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Behavioral Cloning</td>
-              <td>—%</td>
-              <td>—</td>
-            </tr>
-            <tr>
-              <td>SAC</td>
-              <td>—%</td>
-              <td>—</td>
-            </tr>
-            <tr>
-              <td>Reverse Curriculum</td>
-              <td>—%</td>
-              <td>—</td>
-            </tr>
-          </tbody>
-        </table>
+                <line x1="255" y1="64" x2="287" y2="64" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow-bc)"/>
 
-        <!-- Ví dụ chèn ảnh/GIF demo:
-        <figure>
-          <img src="../assets/peg-in-hole/demo.gif" alt="Peg-in-hole insertion rollout">
-          <figcaption>Rollout của policy sau khi train với Reverse Curriculum Learning.</figcaption>
+                <rect x="290" y="25" width="120" height="78" rx="6" fill="rgba(59,130,246,0.08)" stroke="#3b82f6" stroke-width="1.5"/>
+                <text x="350" y="49" fill="currentColor" font-weight="600">Linear (512)</text>
+                <text x="350" y="67" fill="#3b82f6">ReLU</text>
+                <text x="350" y="85" fill="#6b7280">Dropout (0.2)</text>
+
+                <line x1="410" y1="64" x2="442" y2="64" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow-bc)"/>
+
+                <rect x="445" y="32" width="110" height="64" rx="6" fill="rgba(59,130,246,0.08)" stroke="#3b82f6" stroke-width="1.5"/>
+                <text x="500" y="57" fill="currentColor" font-weight="600">Linear (256)</text>
+                <text x="500" y="76" fill="#3b82f6">ReLU</text>
+
+                <line x1="555" y1="64" x2="587" y2="64" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow-bc)"/>
+
+                <rect x="590" y="35" width="100" height="58" rx="6" fill="rgba(16,185,129,0.08)" stroke="#10b981" stroke-width="1.5"/>
+                <text x="640" y="60" fill="currentColor" font-weight="600">Linear Out</text>
+                <text x="640" y="77" fill="#10b981">action_dim</text>
+              </g>
+            </svg>
+          </div>
+          <figcaption>Figure 1: Behavioral Cloning MLP policy architecture trained with MSE loss.</figcaption>
         </figure>
-        -->
+
+        <p>
+          Training converged smoothly over 200 epochs on CUDA, dropping from an
+          initial training loss of <code>0.013215</code> (validation
+          <code>0.004922</code>) at Epoch 1 down to <code>0.000351</code>
+          (validation <code>0.001430</code>) by Epoch 200, reaching a best
+          validation MSE of <strong>0.001243</strong>.
+        </p>
+
+        <figure class="media-figure">
+          <img src="../assets/peg-in-hole/bc-loss-curve.png" alt="Behavioral Cloning training and validation Action MSE over 200 epochs">
+          <figcaption>Figure 2: BC Action MSE over 200 epochs (best validation MSE: 0.001243). Despite low regression loss, open-loop compounding errors prevent successful insertion.</figcaption>
+        </figure>
+
+        <p>
+          <strong>Observation:</strong> Qualitatively, the BC policy learned the
+          coarse structure of the task—moving the end-effector toward the peg,
+          grasping it, and transporting it near the hole. However, it
+          <strong>failed on all 20 test cases (0%)</strong>. Because of
+          covariate shift and compounding errors, even slight deviations in
+          test-time object poses caused the peg to misalign at the hole
+          entrance, where the policy lacked recovery behavior.
+        </p>
+
+        <figure class="media-figure">
+          <div class="video-slot">
+            <video controls muted loop playsinline preload="metadata" poster="../assets/peg-in-hole/bc-poster.jpg">
+              <source src="../assets/peg-in-hole/bc-rollout.mp4" type="video/mp4">
+            </video>
+          </div>
+          <figcaption>Video 1: BC rollout (282 demos). The arm reaches, grasps, and approaches the hole, but fails fine alignment under test variations.</figcaption>
+        </figure>
+
+        <h3>3.2 Soft Actor-Critic (Vanilla SAC)</h3>
+        <p>
+          Next, I trained a standard online SAC agent from scratch to see whether
+          maximum-entropy exploration could solve the task without demonstrations.
+          The actor used four hidden layers with ReLU activations, while the
+          twin Q-critics concatenated state and action vectors through two
+          256-unit hidden layers:
+        </p>
+
+        <figure class="diagram-figure">
+          <div class="diagram-box">
+            <svg viewBox="0 0 700 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="SAC Actor and Q-Critic Architecture">
+              <defs>
+                <marker id="arrow-sac" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#6b7280"/>
+                </marker>
+              </defs>
+              <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" text-anchor="middle">
+                <!-- Actor Row -->
+                <text x="50" y="24" fill="#3b82f6" font-weight="700" text-anchor="start">Actor Network π(a|s)</text>
+
+                <rect x="20" y="42" width="95" height="50" rx="6" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+                <text x="67" y="64" fill="currentColor" font-weight="600">State s</text>
+                <text x="67" y="80" fill="#6b7280">obs_dim</text>
+
+                <line x1="115" y1="67" x2="147" y2="67" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow-sac)"/>
+
+                <rect x="150" y="38" width="175" height="58" rx="6" fill="rgba(59,130,246,0.08)" stroke="#3b82f6" stroke-width="1.5"/>
+                <text x="237" y="61" fill="currentColor" font-weight="600">4 × [Linear(hidden_dim)</text>
+                <text x="237" y="79" fill="#3b82f6">+ ReLU]</text>
+
+                <line x1="325" y1="67" x2="365" y2="67" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow-sac)"/>
+
+                <rect x="368" y="42" width="145" height="50" rx="6" fill="rgba(16,185,129,0.08)" stroke="#10b981" stroke-width="1.5"/>
+                <text x="440" y="64" fill="currentColor" font-weight="600">Gaussian Head</text>
+                <text x="440" y="80" fill="#10b981">a ~ tanh(N(μ, σ))</text>
+
+                <!-- Divider -->
+                <line x1="20" y1="115" x2="680" y2="115" stroke="rgba(128,128,128,0.25)" stroke-dasharray="4 4"/>
+
+                <!-- Critic Row -->
+                <text x="50" y="138" fill="#f59e0b" font-weight="700" text-anchor="start">Q-Critic Network Q(s, a)</text>
+
+                <rect x="20" y="152" width="130" height="52" rx="6" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+                <text x="85" y="174" fill="currentColor" font-weight="600">Concat [s, a]</text>
+                <text x="85" y="190" fill="#6b7280">obs_dim + action_dim</text>
+
+                <line x1="150" y1="178" x2="178" y2="178" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow-sac)"/>
+
+                <rect x="181" y="152" width="135" height="52" rx="6" fill="rgba(245,158,11,0.08)" stroke="#f59e0b" stroke-width="1.5"/>
+                <text x="248" y="174" fill="currentColor" font-weight="600">Linear (256)</text>
+                <text x="248" y="190" fill="#f59e0b">ReLU</text>
+
+                <line x1="316" y1="178" x2="344" y2="178" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow-sac)"/>
+
+                <rect x="347" y="152" width="135" height="52" rx="6" fill="rgba(245,158,11,0.08)" stroke="#f59e0b" stroke-width="1.5"/>
+                <text x="414" y="174" fill="currentColor" font-weight="600">Linear (256)</text>
+                <text x="414" y="190" fill="#f59e0b">ReLU</text>
+
+                <line x1="482" y1="178" x2="510" y2="178" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow-sac)"/>
+
+                <rect x="513" y="152" width="145" height="52" rx="6" fill="rgba(16,185,129,0.08)" stroke="#10b981" stroke-width="1.5"/>
+                <text x="585" y="174" fill="currentColor" font-weight="600">Linear (1)</text>
+                <text x="585" y="190" fill="#10b981">Q-value scalar</text>
+              </g>
+            </svg>
+          </div>
+          <figcaption>Figure 3: SAC Actor (4-layer MLP) and Q-Critic (2-hidden-layer MLP with concatenated state-action input).</figcaption>
+        </figure>
+
+        <p>
+          <strong>Observation:</strong> After <strong>1.5M environment steps</strong>,
+          vanilla SAC completely failed to learn the task (<strong>0% success</strong>).
+          Because the continuous search space is vast and meaningful manipulation
+          requires coordinated grasping first, the actor became trapped in erratic,
+          unproductive arm configurations and rarely stumbled onto useful
+          peg-contact states.
+        </p>
+
+        <figure class="media-figure">
+          <div class="video-slot">
+            <video controls muted loop playsinline preload="metadata" poster="../assets/peg-in-hole/sac-poster.jpg">
+              <source src="../assets/peg-in-hole/sac-rollout.mp4" type="video/mp4">
+            </video>
+          </div>
+          <figcaption>Video 2: Vanilla SAC rollout after 1.5M steps. Exploration fails to discover reliable grasping or insertion trajectories.</figcaption>
+        </figure>
+
+        <h3>3.3 SAC + BC Warmup</h3>
+        <p>
+          To solve SAC's exploration bottleneck, I warm-started the SAC actor
+          with Behavioral Cloning so that online rollouts would immediately visit
+          task-relevant states around the peg and hole. I tested this approach
+          across <strong>100, 200, and 300 demonstrations</strong>, training each
+          configuration for 1.5M online steps.
+        </p>
+        <p>
+          <strong>Observation:</strong> Early in training, the warmup helped
+          significantly—around <strong>300k steps</strong>, the agent occasionally
+          grasped the peg and brought it close to the hole. However, the policy
+          subsequently <strong>diverged strongly</strong>. By <strong>1M steps</strong>,
+          the actor collapsed into erratic, degenerated behaviors across all
+          demonstration counts (100, 200, and 300 demos), yielding <strong>0%
+          insertion success</strong>. This instability is characteristic of
+          offline-to-online actor-critic transitions: updating a pre-trained
+          actor against an initially uncalibrated Q-critic induces sharp value
+          mismatches that destroy the cloned prior before the critic stabilizes.
+        </p>
+
+        <figure class="media-figure">
+          <div class="video-slot">
+            <video controls muted loop playsinline preload="metadata" poster="../assets/peg-in-hole/sac-bc-poster.jpg">
+              <source src="../assets/peg-in-hole/sac-bc-rollout.mp4" type="video/mp4">
+            </video>
+          </div>
+          <figcaption>Video 3: SAC + BC Warmup rollout. Early progress near 300k steps degrades into policy collapse by 1M steps.</figcaption>
+        </figure>
+
+        <h3>3.4 SAC + Reverse Forward Curriculum Learning (RFCL)</h3>
+        <p>
+          Instead of forcing a pre-trained actor to survive critic bootstrapping
+          from the full initial-state distribution, <strong>Reverse Forward
+          Curriculum Learning (RFCL)</strong> restructures the learning problem
+          through simulator state resets in two stages:
+        </p>
+
+        <figure class="diagram-figure">
+          <div class="diagram-box">
+            <svg viewBox="0 0 700 185" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="RFCL Two-Stage Training Pipeline">
+              <defs>
+                <marker id="arrow-rfcl" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#6b7280"/>
+                </marker>
+              </defs>
+              <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" text-anchor="middle">
+                <rect x="15" y="45" width="120" height="82" rx="6" fill="none" stroke="#6b7280" stroke-width="1.5"/>
+                <text x="75" y="75" fill="currentColor" font-weight="700">50 Demos</text>
+                <text x="75" y="94" fill="#6b7280">Saved simulator</text>
+                <text x="75" y="110" fill="#6b7280">trajectories</text>
+
+                <line x1="135" y1="86" x2="168" y2="86" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow-rfcl)"/>
+
+                <rect x="171" y="25" width="195" height="122" rx="6" fill="rgba(59,130,246,0.08)" stroke="#3b82f6" stroke-width="1.5"/>
+                <text x="268" y="49" fill="#3b82f6" font-weight="700">Stage 1: Reverse Curriculum</text>
+                <text x="268" y="71" fill="currentColor">1.5M SAC steps</text>
+                <text x="268" y="93" fill="#6b7280">Reset near goal s_T →</text>
+                <text x="268" y="110" fill="#6b7280">step backward to demo</text>
+                <text x="268" y="127" fill="#6b7280">initial states s_0</text>
+
+                <line x1="366" y1="86" x2="399" y2="86" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow-rfcl)"/>
+
+                <rect x="402" y="25" width="175" height="122" rx="6" fill="rgba(16,185,129,0.08)" stroke="#10b981" stroke-width="1.5"/>
+                <text x="489" y="49" fill="#10b981" font-weight="700">Stage 2: Forward RL</text>
+                <text x="489" y="71" fill="currentColor">200k SAC steps</text>
+                <text x="489" y="93" fill="#6b7280">Expand from demo s_0</text>
+                <text x="489" y="110" fill="#6b7280">to full S_init task</text>
+                <text x="489" y="127" fill="#6b7280">distribution</text>
+
+                <line x1="577" y1="86" x2="607" y2="86" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow-rfcl)"/>
+
+                <rect x="610" y="45" width="76" height="82" rx="6" fill="rgba(16,185,129,0.16)" stroke="#10b981" stroke-width="1.5"/>
+                <text x="648" y="76" fill="currentColor" font-weight="700">Policy</text>
+                <text x="648" y="96" fill="#10b981" font-weight="700">77.5%</text>
+                <text x="648" y="113" fill="#6b7280">200 seeds</text>
+              </g>
+            </svg>
+          </div>
+          <figcaption>Figure 4: Two-stage RFCL pipeline combining reverse demonstration state resets (1.5M steps) with forward fine-tuning (200k steps).</figcaption>
+        </figure>
+
+        <ol>
+          <li>
+            <strong>Reverse Curriculum (1.5M steps, 50 demos):</strong> Training
+            starts by resetting the environment to states near the end of the 50
+            demonstration trajectories—where inserting the peg is easy to
+            discover—and progressively shifts the reset point backward toward
+            the demonstration start states as the policy succeeds.
+          </li>
+          <li>
+            <strong>Forward Curriculum (200k steps):</strong> Once the SAC agent
+            consistently solves the demonstration initial states, training
+            switches to forward rollouts across the broader environment initial
+            state distribution to build generalization.
+          </li>
+        </ol>
+
+        <p>
+          <strong>Observation:</strong> Over <strong>1.7M total steps</strong>,
+          SAC + RFCL achieved an <strong>80% success rate</strong> on training-seed
+          evaluations (40 test rollouts) and a <strong>77.5% success rate across
+          200 unseen test seeds</strong>. Interestingly, the learned insertion
+          motion is noticeably forceful and aggressive: because holding the peg
+          inside the hole accumulates high per-step reward, the policy learns to
+          drive the peg into the hole as fast as possible rather than executing a
+          gentle, compliant insertion.
+        </p>
+
+        <figure class="media-figure">
+          <div class="video-slot">
+            <video controls muted loop playsinline preload="metadata" poster="../assets/peg-in-hole/rfcl-poster.jpg">
+              <source src="../assets/peg-in-hole/rfcl-rollout.mp4" type="video/mp4">
+            </video>
+          </div>
+          <figcaption>Video 4: SAC + RFCL rollout (50 demos, 1.7M total steps). Achieves 77.5% insertion success across 200 test seeds with fast, forceful insertion dynamics.</figcaption>
+        </figure>
+
+        <h2>4. Results Summary</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th>Demonstrations</th>
+                <th>Online Env Steps</th>
+                <th>Evaluation</th>
+                <th>Success Rate</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Behavioral Cloning (BC)</td>
+                <td>282</td>
+                <td>0 (offline, 200 epochs)</td>
+                <td>20 test seeds</td>
+                <td>0.0%</td>
+              </tr>
+              <tr>
+                <td>Vanilla SAC</td>
+                <td>0</td>
+                <td>1.5M</td>
+                <td>Test rollouts</td>
+                <td>0.0%</td>
+              </tr>
+              <tr>
+                <td>SAC + BC Warmup</td>
+                <td>100 / 200 / 300</td>
+                <td>1.5M</td>
+                <td>Test rollouts</td>
+                <td>0.0%</td>
+              </tr>
+              <tr>
+                <td><strong>SAC + RFCL (Train Eval)</strong></td>
+                <td><strong>50</strong></td>
+                <td><strong>1.7M</strong> (1.5M rev + 200k fwd)</td>
+                <td>40 rollouts</td>
+                <td><strong>80.0%</strong></td>
+              </tr>
+              <tr>
+                <td><strong>SAC + RFCL (Test Eval)</strong></td>
+                <td><strong>50</strong></td>
+                <td><strong>1.7M</strong> (1.5M rev + 200k fwd)</td>
+                <td>200 unseen seeds</td>
+                <td><strong>77.5%</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
         <h2>5. Key Takeaways</h2>
         <ul>
-          <li>Bài học rút ra 1...</li>
-          <li>Hướng cải thiện tiếp theo (sim-to-real, force/torque feedback...)</li>
+          <li>
+            <strong>Low offline MSE does not imply closed-loop reliability:</strong>
+            BC reached <code>0.001243</code> validation MSE across 282 demos and
+            reproduced coarse reaching and grasping, yet failed 100% of test
+            insertions because tight clearances amplify even minor covariate shift.
+          </li>
+          <li>
+            <strong>Naive BC warm-starting destabilizes off-policy RL:</strong>
+            Warm-starting the SAC actor temporarily brought trajectories near
+            the hole at 300k steps, but updating against an uncalibrated critic
+            caused severe policy divergence by 1M steps—even with 300 demos.
+          </li>
+          <li>
+            <strong>Curriculum structure beats demonstration quantity:</strong>
+            By chaining reverse state resets from demonstration endpoints with
+            forward generalization, RFCL solved the exploration bottleneck using
+            only 50 demonstrations (6× fewer demos than the failed 300-demo
+            SAC+BC baseline) while reaching 77.5% test success.
+          </li>
+          <li>
+            <strong>Future work—smoother contact behavior:</strong> Because
+            per-step in-hole rewards incentivize aggressive slamming motions,
+            adding action smoothness penalties, velocity/contact-force limits, or
+            force-torque feedback will be crucial before transferring the policy
+            to real hardware.
+          </li>
         </ul>
       </article>
     </main>
