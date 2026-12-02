@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description"
+        content="Learning Peg-in-Hole Insertion: comparing Behavioral Cloning, SAC, and Reverse Curriculum Learning.">
+  <title>Learning Peg-in-Hole Insertion · Anh-Duc Lo</title>
+  <link rel="stylesheet" href="../style.css">
+</head>
+
+<body>
+  <div class="container">
+    <nav aria-label="Main navigation">
+      <a class="brand" href="../index.html">Julian Lo.</a>
+      <div class="nav-links">
+        <a href="../index.html#about">About</a>
+        <a href="../index.html#projects">Projects</a>
+        <a href="../index.html#contact">Contact</a>
+      </div>
+    </nav>
+
+    <header class="article-header">
+      <a class="back-link" href="../index.html#projects">← Back to projects</a>
+      <p class="eyebrow">01 / Robot Learning</p>
+      <h1>Learning Peg-in-Hole Insertion</h1>
+      <p class="hero-description">
+        Exploring demonstration-guided reinforcement learning for robotic
+        manipulation, comparing behavioral cloning, SAC, and reverse
+        curriculum learning.
+      </p>
+
+      <div class="article-meta">
+        <span>Reinforcement Learning · Simulation</span>
+        <span>·</span>
+        <span>PyTorch</span>
+      </div>
+    </header>
+
+    <main class="article-body">
+      <article class="article-content">
+        <h2>1. Problem &amp; Motivation</h2>
+        <p>
+          Mô tả bài toán Peg-in-Hole (tính chất contact-rich, tolerance nhỏ,
+          vì sao sparse reward khiến RL thuần khó hội tụ...).
+        </p>
+
+        <h2>2. Simulation Setup</h2>
+        <p>
+          Mô tả môi trường mô phỏng, observation space, action space và
+          cách thu thập demonstrations.
+        </p>
+
+        <h2>3. Methods Compared</h2>
+        <h3>Behavioral Cloning (BC)</h3>
+        <p>Cách train và nhược điểm covariate shift khi lệch khỏi quỹ đạo mẫu.</p>
+
+        <h3>Soft Actor-Critic (SAC)</h3>
+        <p>Thiết kế reward / cách tận dụng demonstration replay buffer.</p>
+
+        <h3>Reverse Curriculum Learning (RCL)</h3>
+        <p>Ý tưởng khởi tạo trạng thái gần mục tiêu rồi lùi dần ra ngoài.</p>
+
+        <h2>4. Results &amp; Observations</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Success Rate</th>
+              <th>Sample Efficiency</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Behavioral Cloning</td>
+              <td>—%</td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td>SAC</td>
+              <td>—%</td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td>Reverse Curriculum</td>
+              <td>—%</td>
+              <td>—</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- Ví dụ chèn ảnh/GIF demo:
+        <figure>
+          <img src="../assets/peg-in-hole/demo.gif" alt="Peg-in-hole insertion rollout">
+          <figcaption>Rollout của policy sau khi train với Reverse Curriculum Learning.</figcaption>
+        </figure>
+        -->
+
+        <h2>5. Key Takeaways</h2>
+        <ul>
+          <li>Bài học rút ra 1...</li>
+          <li>Hướng cải thiện tiếp theo (sim-to-real, force/torque feedback...)</li>
+        </ul>
+      </article>
+    </main>
+
+    <footer>
+      © 2026 Anh-Duc Lo · Julian
+    </footer>
+  </div>
+</body>
+</html>
