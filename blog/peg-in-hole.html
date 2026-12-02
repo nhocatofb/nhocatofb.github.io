@@ -42,9 +42,9 @@
     }
 
     .video-slot {
-      border: 1px dashed rgba(128, 128, 128, 0.4);
+      border: 1px solid rgba(128, 128, 128, 0.25);
       border-radius: 8px;
-      padding: 0.75rem;
+      padding: 0.6rem;
       background: rgba(128, 128, 128, 0.04);
     }
 
@@ -55,6 +55,23 @@
       background: #111;
       aspect-ratio: 16 / 9;
       object-fit: cover;
+    }
+
+    .video-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.9rem;
+    }
+
+    .video-card {
+      margin: 0;
+    }
+
+    .video-card-label {
+      margin-top: 0.45rem;
+      font-size: 0.82rem;
+      opacity: 0.82;
+      text-align: center;
     }
 
     .media-figure img {
@@ -78,14 +95,10 @@
       margin: 1.5rem 0;
     }
 
-    pre.code-snippet {
-      padding: 1rem;
-      border-radius: 6px;
-      background: rgba(128, 128, 128, 0.08);
-      border: 1px solid rgba(128, 128, 128, 0.2);
-      overflow-x: auto;
-      font-size: 0.88rem;
-      line-height: 1.5;
+    @media (max-width: 720px) {
+      .video-grid-3 {
+        grid-template-columns: 1fr;
+      }
     }
   </style>
 </head>
@@ -152,9 +165,12 @@
         <h2>2. Simulation Setup</h2>
         <p>
           All experiments were conducted on the <strong>Peg-in-Hole</strong>
-          manipulation task in <strong>ManiSkill</strong> using PyTorch on GPU.
-          Each method was trained directly from low-dimensional state observations
-          and evaluated across randomized initial peg and hole poses.
+          manipulation task in <strong>ManiSkill</strong> using PyTorch on CUDA.
+          Each method was trained directly from state observations and evaluated
+          across randomized initial peg and hole poses. Notably, all three
+          RL-based setups (<strong>Vanilla SAC</strong>, <strong>SAC + BC
+          Warmup</strong>, and <strong>SAC + RFCL</strong>) share the exact same
+          SAC Actor and Q-Critic network architecture (<code>hidden_dim = 256</code>).
         </p>
         <ul>
           <li>
@@ -226,7 +242,7 @@
               </g>
             </svg>
           </div>
-          <figcaption>Figure 1: Behavioral Cloning MLP policy architecture trained with MSE loss.</figcaption>
+          <figcaption>Figure 1: Behavioral Cloning MLP policy architecture trained with Action MSE loss.</figcaption>
         </figure>
 
         <p>
@@ -238,7 +254,7 @@
         </p>
 
         <figure class="media-figure">
-          <img src="../assets/peg-in-hole/bc-loss-curve.png" alt="Behavioral Cloning training and validation Action MSE over 200 epochs">
+          <img src="../assets/lossbc.png" alt="Behavioral Cloning training and validation Action MSE over 200 epochs">
           <figcaption>Figure 2: BC Action MSE over 200 epochs (best validation MSE: 0.001243). Despite low regression loss, open-loop compounding errors prevent successful insertion.</figcaption>
         </figure>
 
@@ -254,8 +270,8 @@
 
         <figure class="media-figure">
           <div class="video-slot">
-            <video controls muted loop playsinline preload="metadata" poster="../assets/peg-in-hole/bc-poster.jpg">
-              <source src="../assets/peg-in-hole/bc-rollout.mp4" type="video/mp4">
+            <video controls muted loop playsinline preload="metadata">
+              <source src="../assets/BC.mp4" type="video/mp4">
             </video>
           </div>
           <figcaption>Video 1: BC rollout (282 demos). The arm reaches, grasps, and approaches the hole, but fails fine alignment under test variations.</figcaption>
@@ -263,16 +279,18 @@
 
         <h3>3.2 Soft Actor-Critic (Vanilla SAC)</h3>
         <p>
-          Next, I trained a standard online SAC agent from scratch to see whether
-          maximum-entropy exploration could solve the task without demonstrations.
-          The actor used four hidden layers with ReLU activations, while the
-          twin Q-critics concatenated state and action vectors through two
-          256-unit hidden layers:
+          Next, I trained a standard online SAC agent from scratch to test
+          whether maximum-entropy exploration could solve the task without
+          demonstrations. Across <strong>all SAC experiments</strong> (Vanilla
+          SAC, SAC + BC Warmup, and SAC + RFCL), I used the same unified
+          architecture with <code>hidden_dim = 256</code>: a 4-hidden-layer
+          ReLU actor and twin Q-critics that concatenate state and action vectors
+          through two 256-unit hidden layers.
         </p>
 
         <figure class="diagram-figure">
           <div class="diagram-box">
-            <svg viewBox="0 0 700 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="SAC Actor and Q-Critic Architecture">
+            <svg viewBox="0 0 700 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Shared SAC Actor and Q-Critic Architecture (hidden_dim = 256)">
               <defs>
                 <marker id="arrow-sac" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                   <path d="M 0 1 L 10 5 L 0 9 z" fill="#6b7280"/>
@@ -280,7 +298,7 @@
               </defs>
               <g font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" text-anchor="middle">
                 <!-- Actor Row -->
-                <text x="50" y="24" fill="#3b82f6" font-weight="700" text-anchor="start">Actor Network π(a|s)</text>
+                <text x="20" y="24" fill="#3b82f6" font-weight="700" text-anchor="start">Actor Network π(a|s) — Shared across all SAC variants</text>
 
                 <rect x="20" y="42" width="95" height="50" rx="6" fill="none" stroke="#6b7280" stroke-width="1.5"/>
                 <text x="67" y="64" fill="currentColor" font-weight="600">State s</text>
@@ -289,20 +307,20 @@
                 <line x1="115" y1="67" x2="147" y2="67" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow-sac)"/>
 
                 <rect x="150" y="38" width="175" height="58" rx="6" fill="rgba(59,130,246,0.08)" stroke="#3b82f6" stroke-width="1.5"/>
-                <text x="237" y="61" fill="currentColor" font-weight="600">4 × [Linear(hidden_dim)</text>
+                <text x="237" y="61" fill="currentColor" font-weight="600">4 × [Linear (256)</text>
                 <text x="237" y="79" fill="#3b82f6">+ ReLU]</text>
 
                 <line x1="325" y1="67" x2="365" y2="67" stroke="#6b7280" stroke-width="1.5" marker-end="url(#arrow-sac)"/>
 
-                <rect x="368" y="42" width="145" height="50" rx="6" fill="rgba(16,185,129,0.08)" stroke="#10b981" stroke-width="1.5"/>
-                <text x="440" y="64" fill="currentColor" font-weight="600">Gaussian Head</text>
-                <text x="440" y="80" fill="#10b981">a ~ tanh(N(μ, σ))</text>
+                <rect x="368" y="42" width="155" height="50" rx="6" fill="rgba(16,185,129,0.08)" stroke="#10b981" stroke-width="1.5"/>
+                <text x="445" y="64" fill="currentColor" font-weight="600">Gaussian Head</text>
+                <text x="445" y="80" fill="#10b981">a ~ tanh(N(μ, σ))</text>
 
                 <!-- Divider -->
                 <line x1="20" y1="115" x2="680" y2="115" stroke="rgba(128,128,128,0.25)" stroke-dasharray="4 4"/>
 
                 <!-- Critic Row -->
-                <text x="50" y="138" fill="#f59e0b" font-weight="700" text-anchor="start">Q-Critic Network Q(s, a)</text>
+                <text x="20" y="138" fill="#f59e0b" font-weight="700" text-anchor="start">Q-Critic Network Q(s, a) — Shared across all SAC variants</text>
 
                 <rect x="20" y="152" width="130" height="52" rx="6" fill="none" stroke="#6b7280" stroke-width="1.5"/>
                 <text x="85" y="174" fill="currentColor" font-weight="600">Concat [s, a]</text>
@@ -328,7 +346,7 @@
               </g>
             </svg>
           </div>
-          <figcaption>Figure 3: SAC Actor (4-layer MLP) and Q-Critic (2-hidden-layer MLP with concatenated state-action input).</figcaption>
+          <figcaption>Figure 3: Shared SAC Actor (4 × 256 hidden layers) and Q-Critic (2 × 256 hidden layers) used identically across Vanilla SAC, SAC + BC Warmup, and SAC + RFCL.</figcaption>
         </figure>
 
         <p>
@@ -342,8 +360,8 @@
 
         <figure class="media-figure">
           <div class="video-slot">
-            <video controls muted loop playsinline preload="metadata" poster="../assets/peg-in-hole/sac-poster.jpg">
-              <source src="../assets/peg-in-hole/sac-rollout.mp4" type="video/mp4">
+            <video controls muted loop playsinline preload="metadata">
+              <source src="../assets/SAC.mp4" type="video/mp4">
             </video>
           </div>
           <figcaption>Video 2: Vanilla SAC rollout after 1.5M steps. Exploration fails to discover reliable grasping or insertion trajectories.</figcaption>
@@ -351,40 +369,63 @@
 
         <h3>3.3 SAC + BC Warmup</h3>
         <p>
-          To solve SAC's exploration bottleneck, I warm-started the SAC actor
-          with Behavioral Cloning so that online rollouts would immediately visit
-          task-relevant states around the peg and hole. I tested this approach
-          across <strong>100, 200, and 300 demonstrations</strong>, training each
-          configuration for 1.5M online steps.
+          Using the same <code>hidden_dim = 256</code> SAC architecture, I
+          warm-started the actor with Behavioral Cloning so that online rollouts
+          would immediately visit task-relevant states around the peg and hole.
+          I tested this approach across <strong>100, 200, and 300
+          demonstrations</strong>, training each configuration for 1.5M online
+          steps.
         </p>
         <p>
           <strong>Observation:</strong> Early in training, the warmup helped
-          significantly—around <strong>300k steps</strong>, the agent occasionally
-          grasped the peg and brought it close to the hole. However, the policy
-          subsequently <strong>diverged strongly</strong>. By <strong>1M steps</strong>,
-          the actor collapsed into erratic, degenerated behaviors across all
-          demonstration counts (100, 200, and 300 demos), yielding <strong>0%
-          insertion success</strong>. This instability is characteristic of
-          offline-to-online actor-critic transitions: updating a pre-trained
-          actor against an initially uncalibrated Q-critic induces sharp value
-          mismatches that destroy the cloned prior before the critic stabilizes.
+          noticeably—between <strong>185k and 300k steps</strong>, the agent
+          occasionally grasped the peg and brought it close to the hole. However,
+          the policy subsequently <strong>diverged strongly</strong>. By
+          <strong>1M steps</strong>, the actor collapsed into erratic,
+          degenerated behaviors across all demonstration counts (100, 200, and
+          300 demos), yielding <strong>0% insertion success</strong>. Updating a
+          pre-trained actor against an initially uncalibrated Q-critic induces
+          sharp value mismatches that overwrite the cloned prior before the
+          critic stabilizes.
         </p>
 
         <figure class="media-figure">
-          <div class="video-slot">
-            <video controls muted loop playsinline preload="metadata" poster="../assets/peg-in-hole/sac-bc-poster.jpg">
-              <source src="../assets/peg-in-hole/sac-bc-rollout.mp4" type="video/mp4">
-            </video>
+          <div class="video-grid-3">
+            <div class="video-card">
+              <div class="video-slot">
+                <video controls muted loop playsinline preload="metadata">
+                  <source src="../assets/SACBC185K.mp4" type="video/mp4">
+                </video>
+              </div>
+              <p class="video-card-label">185k steps — early reaching</p>
+            </div>
+            <div class="video-card">
+              <div class="video-slot">
+                <video controls muted loop playsinline preload="metadata">
+                  <source src="../assets/SACBC300K.mp4" type="video/mp4">
+                </video>
+              </div>
+              <p class="video-card-label">300k steps — grasps &amp; nears hole</p>
+            </div>
+            <div class="video-card">
+              <div class="video-slot">
+                <video controls muted loop playsinline preload="metadata">
+                  <source src="../assets/SACBC1M.mp4" type="video/mp4">
+                </video>
+              </div>
+              <p class="video-card-label">1M steps — policy divergence</p>
+            </div>
           </div>
-          <figcaption>Video 3: SAC + BC Warmup rollout. Early progress near 300k steps degrades into policy collapse by 1M steps.</figcaption>
+          <figcaption>Video 3: SAC + BC Warmup progression from 185k to 1M steps, showing promising early grasping around 300k steps followed by severe collapse.</figcaption>
         </figure>
 
         <h3>3.4 SAC + Reverse Forward Curriculum Learning (RFCL)</h3>
         <p>
           Instead of forcing a pre-trained actor to survive critic bootstrapping
           from the full initial-state distribution, <strong>Reverse Forward
-          Curriculum Learning (RFCL)</strong> restructures the learning problem
-          through simulator state resets in two stages:
+          Curriculum Learning (RFCL)</strong> trains the exact same
+          <code>hidden_dim = 256</code> SAC agent using simulator state resets
+          in two stages:
         </p>
 
         <figure class="diagram-figure">
@@ -459,12 +500,63 @@
         </p>
 
         <figure class="media-figure">
-          <div class="video-slot">
-            <video controls muted loop playsinline preload="metadata" poster="../assets/peg-in-hole/rfcl-poster.jpg">
-              <source src="../assets/peg-in-hole/rfcl-rollout.mp4" type="video/mp4">
-            </video>
+          <div class="video-grid-3">
+            <div class="video-card">
+              <div class="video-slot">
+                <video controls muted loop playsinline preload="metadata">
+                  <source src="../assets/rfcl1.mp4" type="video/mp4">
+                </video>
+              </div>
+              <p class="video-card-label">Success Case 1</p>
+            </div>
+            <div class="video-card">
+              <div class="video-slot">
+                <video controls muted loop playsinline preload="metadata">
+                  <source src="../assets/rfcl2.mp4" type="video/mp4">
+                </video>
+              </div>
+              <p class="video-card-label">Success Case 2</p>
+            </div>
+            <div class="video-card">
+              <div class="video-slot">
+                <video controls muted loop playsinline preload="metadata">
+                  <source src="../assets/rfcl3.mp4" type="video/mp4">
+                </video>
+              </div>
+              <p class="video-card-label">Success Case 3</p>
+            </div>
           </div>
-          <figcaption>Video 4: SAC + RFCL rollout (50 demos, 1.7M total steps). Achieves 77.5% insertion success across 200 test seeds with fast, forceful insertion dynamics.</figcaption>
+          <figcaption>Video 4: SAC + RFCL successful test rollouts (50 demos, 1.7M total steps). Note the rapid, forceful insertion driven by per-step in-hole rewards.</figcaption>
+        </figure>
+
+        <figure class="media-figure">
+          <div class="video-grid-3">
+            <div class="video-card">
+              <div class="video-slot">
+                <video controls muted loop playsinline preload="metadata">
+                  <source src="../assets/rfcl1f.mp4" type="video/mp4">
+                </video>
+              </div>
+              <p class="video-card-label">Failure Case 1</p>
+            </div>
+            <div class="video-card">
+              <div class="video-slot">
+                <video controls muted loop playsinline preload="metadata">
+                  <source src="../assets/rfcl2f.mp4" type="video/mp4">
+                </video>
+              </div>
+              <p class="video-card-label">Failure Case 2</p>
+            </div>
+            <div class="video-card">
+              <div class="video-slot">
+                <video controls muted loop playsinline preload="metadata">
+                  <source src="../assets/rfcl3f.mp4" type="video/mp4">
+                </video>
+              </div>
+              <p class="video-card-label">Failure Case 3</p>
+            </div>
+          </div>
+          <figcaption>Video 5: Representative SAC + RFCL failure cases across the 200 unseen test seeds (the remaining 22.5%).</figcaption>
         </figure>
 
         <h2>4. Results Summary</h2>
@@ -530,15 +622,16 @@
           <li>
             <strong>Naive BC warm-starting destabilizes off-policy RL:</strong>
             Warm-starting the SAC actor temporarily brought trajectories near
-            the hole at 300k steps, but updating against an uncalibrated critic
-            caused severe policy divergence by 1M steps—even with 300 demos.
+            the hole around 185k–300k steps, but updating against an uncalibrated
+            critic caused severe policy divergence by 1M steps—even with 300 demos.
           </li>
           <li>
             <strong>Curriculum structure beats demonstration quantity:</strong>
-            By chaining reverse state resets from demonstration endpoints with
-            forward generalization, RFCL solved the exploration bottleneck using
-            only 50 demonstrations (6× fewer demos than the failed 300-demo
-            SAC+BC baseline) while reaching 77.5% test success.
+            Using the exact same <code>hidden_dim = 256</code> SAC network,
+            chaining reverse state resets with forward generalization solved the
+            exploration bottleneck with only 50 demonstrations (6× fewer demos
+            than the failed 300-demo SAC+BC baseline) while reaching 77.5% test
+            success.
           </li>
           <li>
             <strong>Future work—smoother contact behavior:</strong> Because
